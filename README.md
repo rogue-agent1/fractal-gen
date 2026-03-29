@@ -1,6 +1,6 @@
-# fractal-gen
+# Fractal Generator
 
-Fractal generators - Mandelbrot, Julia, Sierpinski, Koch, and L-systems
+Fractal Generator — zero-dependency, single-file Python CLI.
 
 ## Usage
 
@@ -8,7 +8,6 @@ Fractal generators - Mandelbrot, Julia, Sierpinski, Koch, and L-systems
 python3 fractal_gen.py --help
 ```
 
-## Features
+## License
 
-- Zero dependencies (Python 3.8+ stdlib only)
-- Single file implementation
+MIT

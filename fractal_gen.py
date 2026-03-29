@@ -1,78 +1,75 @@
 #!/usr/bin/env python3
-"""fractal_gen - Mandelbrot, Julia, Sierpinski, Koch, L-systems."""
-import sys, argparse, math
+"""Generate fractals: Mandelbrot, Julia, Sierpinski, Koch, Barnsley fern."""
+import sys, math
 
-def mandelbrot(w=80, h=40, max_iter=50, xr=(-2.5,1), yr=(-1,1)):
+def mandelbrot(w=80, h=40, max_iter=50, xmin=-2.5, xmax=1, ymin=-1.2, ymax=1.2):
     chars = " .:-=+*#%@"
-    lines = []
-    for row in range(h):
-        line = ""
-        for col in range(w):
-            x0 = xr[0] + col*(xr[1]-xr[0])/w
-            y0 = yr[0] + row*(yr[1]-yr[0])/h
+    for py in range(h):
+        row = ""
+        for px in range(w):
+            x0 = xmin + (xmax-xmin)*px/w; y0 = ymin + (ymax-ymin)*py/h
             x, y, i = 0, 0, 0
             while x*x+y*y <= 4 and i < max_iter:
                 x, y = x*x-y*y+x0, 2*x*y+y0; i += 1
-            line += chars[i % len(chars)]
-        lines.append(line)
-    return "\n".join(lines)
+            row += chars[min(i*len(chars)//max_iter, len(chars)-1)]
+        print(row)
 
-def julia(c=(-0.7, 0.27015), w=80, h=40, max_iter=50):
+def julia(w=80, h=40, cx=-0.7, cy=0.27015, max_iter=50):
     chars = " .:-=+*#%@"
-    lines = []
-    for row in range(h):
-        line = ""
-        for col in range(w):
-            x = -1.5 + col*3/w; y = -1 + row*2/h
-            i = 0
+    for py in range(h):
+        row = ""
+        for px in range(w):
+            x = -1.5 + 3.0*px/w; y = -1.2 + 2.4*py/h; i = 0
             while x*x+y*y <= 4 and i < max_iter:
-                x, y = x*x-y*y+c[0], 2*x*y+c[1]; i += 1
-            line += chars[i % len(chars)]
-        lines.append(line)
-    return "\n".join(lines)
+                x, y = x*x-y*y+cx, 2*x*y+cy; i += 1
+            row += chars[min(i*len(chars)//max_iter, len(chars)-1)]
+        print(row)
 
-def sierpinski(order=5):
-    size = 2**order; lines = []
+def sierpinski(n=5):
+    size = 2**n
     for y in range(size):
-        line = " "*(size-y-1)
-        for x in range(y+1):
-            line += "▲ " if (x & y) == 0 else "  "
-        lines.append(line)
-    return "\n".join(lines)
+        row = " " * (size - y - 1)
+        for x in range(y + 1):
+            row += "▲ " if (x & y) == 0 else "  "
+        print(row)
 
-def lsystem(axiom, rules, iterations):
-    s = axiom
-    for _ in range(iterations):
-        s = "".join(rules.get(c, c) for c in s)
-    return s
+def koch_snowflake(iterations=4):
+    def koch(p1, p2, depth):
+        if depth == 0: return [p1]
+        dx, dy = p2[0]-p1[0], p2[1]-p1[1]
+        a = (p1[0]+dx/3, p1[1]+dy/3)
+        c = (p1[0]+2*dx/3, p1[1]+2*dy/3)
+        b = (a[0]+dx/6-dy*math.sqrt(3)/6, a[1]+dy/6+dx*math.sqrt(3)/6)
+        return koch(p1,a,depth-1) + koch(a,b,depth-1) + koch(b,c,depth-1) + koch(c,p2,depth-1)
+    size = 60; points = []
+    corners = [(10,45),(50,45),(30,45-40*math.sqrt(3)/2)]
+    for i in range(3):
+        points.extend(koch(corners[i], corners[(i+1)%3], iterations))
+    grid = [[" "]*size for _ in range(50)]
+    for x, y in points:
+        ix, iy = int(x), int(y)
+        if 0 <= ix < size and 0 <= iy < 50: grid[iy][ix] = "*"
+    for row in grid: print("".join(row))
 
-def draw_lsystem(instructions, angle_deg=60, step=1):
-    x, y, a = 0, 0, 0; stack = []; points = [(x,y)]
-    for c in instructions:
-        if c == "F": x += step*math.cos(math.radians(a)); y += step*math.sin(math.radians(a)); points.append((x,y))
-        elif c == "+": a += angle_deg
-        elif c == "-": a -= angle_deg
-        elif c == "[": stack.append((x,y,a))
-        elif c == "]": x,y,a = stack.pop(); points.append((x,y))
-    return points
+def barnsley_fern(n=5000, w=40, h=60):
+    import random
+    x, y = 0, 0; grid = [[" "]*w for _ in range(h)]
+    for _ in range(n):
+        r = random.random()
+        if r < 0.01: x, y = 0, 0.16*y
+        elif r < 0.86: x, y = 0.85*x+0.04*y, -0.04*x+0.85*y+1.6
+        elif r < 0.93: x, y = 0.2*x-0.26*y, 0.23*x+0.22*y+1.6
+        else: x, y = -0.15*x+0.28*y, 0.26*x+0.24*y+0.44
+        px = int((x+3)*w/6); py = h - 1 - int(y*h/12)
+        if 0 <= px < w and 0 <= py < h: grid[py][px] = "█"
+    for row in grid: print("".join(row))
 
 def main():
-    p = argparse.ArgumentParser(description="Fractal generators")
-    sub = p.add_subparsers(dest="cmd")
-    sub.add_parser("mandelbrot")
-    j = sub.add_parser("julia"); j.add_argument("--cr",type=float,default=-0.7); j.add_argument("--ci",type=float,default=0.27015)
-    s = sub.add_parser("sierpinski"); s.add_argument("-o","--order",type=int,default=5)
-    sub.add_parser("demo")
+    import argparse
+    p = argparse.ArgumentParser(description="Fractal generator")
+    p.add_argument("fractal", nargs="?", default="mandelbrot", choices=["mandelbrot","julia","sierpinski","koch","fern"])
     args = p.parse_args()
-    if args.cmd == "mandelbrot": print(mandelbrot())
-    elif args.cmd == "julia": print(julia((args.cr, args.ci)))
-    elif args.cmd == "sierpinski": print(sierpinski(args.order))
-    elif args.cmd == "demo":
-        print("=== Mandelbrot ==="); print(mandelbrot(60, 25))
-        print("\n=== Sierpinski (order 4) ==="); print(sierpinski(4))
-        print("\n=== Koch curve (L-system) ===")
-        koch = lsystem("F", {"F": "F+F-F-F+F"}, 3)
-        pts = draw_lsystem(koch, 90)
-        print(f"Koch curve: {len(pts)} segments")
-    else: p.print_help()
+    print(f"=== {args.fractal.title()} ===\n")
+    {"mandelbrot": mandelbrot, "julia": julia, "sierpinski": sierpinski, "koch": koch_snowflake, "fern": barnsley_fern}[args.fractal]()
+
 if __name__ == "__main__": main()
